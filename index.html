@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RBT 6.4.2 Robot Memory Challenge</title>
+    <style>
+        :root {
+            --glow-blue: #00f3ff;
+            --glow-pink: #ff00de;
+            --bg-dark: #050509;
+            --card-bezel: #1a1a2e;
+            --text: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Orbitron', 'Segoe UI', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* --- 新增：音乐控制按钮样式 --- */
+        #music-control {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(13, 13, 26, 0.6);
+            border: 1px solid var(--glow-blue);
+            color: var(--glow-blue);
+            padding: 10px;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        #music-control:hover {
+            box-shadow: 0 0 20px var(--glow-blue);
+            transform: scale(1.1);
+        }
+
+        /* --- 背景装饰图标 --- */
+        .bg-decor {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+        .float-part {
+            position: absolute;
+            font-size: 30px;
+            opacity: 0.1;
+            filter: grayscale(1);
+            animation: floatAnim linear infinite;
+        }
+        @keyframes floatAnim {
+            from { transform: translate(0, 0) rotate(0deg); }
+            to { transform: translate(50px, 50px) rotate(360deg); }
+        }
+
+        /* --- 动态背景 --- */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: 
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -2;
+            animation: bgScroll 20s linear infinite;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, transparent 0%, var(--bg-dark) 70%);
+            z-index: -1;
+        }
+
+        @keyframes bgScroll {
+            from { background-position: 0 0; }
+            to { background-position: 50px 50px; }
+        }
+
+        h1 {
+            font-size: 2.5em;
+            text-transform: uppercase;
+            color: #fff;
+            text-align: center;
+            margin-bottom: 10px;
+            text-shadow: 
+                0 0 5px #fff,
+                0 0 10px var(--glow-blue),
+                0 0 20px var(--glow-blue),
+                0 0 40px var(--glow-blue);
+            animation: titlePulse 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes titlePulse {
+            from { opacity: 0.8; text-shadow: 0 0 10px var(--glow-blue), 0 0 20px var(--glow-blue); }
+            to { opacity: 1; text-shadow: 0 0 15px var(--glow-blue), 0 0 30px var(--glow-blue), 0 0 50px var(--glow-blue); }
+        }
+
+        .subtitle {
+            color: var(--glow-pink);
+            font-family: sans-serif;
+            margin-bottom: 30px;
+            text-shadow: 0 0 5px var(--glow-pink);
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(6, 130px);
+            gap: 20px;
+            perspective: 1000px;
+            padding-bottom: 40px;
+        }
+
+        .card {
+            width: 130px;
+            height: 160px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            animation: cardFloat 3s ease-in-out infinite;
+            animation-delay: calc(var(--card-index) * 0.1s);
+        }
+
+        @keyframes cardFloat {
+            0%, 100% { transform: translateY(0) rotateX(0) rotateY(0); }
+            50% { transform: translateY(-5px) rotateX(2deg) rotateY(1deg); }
+        }
+
+        .card.flipped { transform: rotateY(180deg) !important; animation: none; }
+        .card.matched { opacity: 0.2; cursor: default; pointer-events: none; transition: opacity 1s; animation: none; }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 12px;
+            border: 2px solid var(--card-bezel);
+            box-sizing: border-box;
+            padding: 10px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .card-front {
+            background: radial-gradient(circle, #1a1a2e 0%, #0d0d1a 100%);
+            color: var(--glow-blue);
+            font-size: 60px;
+            font-weight: bold;
+            text-shadow: 0 0 10px var(--glow-blue);
+            box-shadow: inset 0 0 15px rgba(0, 243, 255, 0.2);
+        }
+        
+        .card:not(.flipped):not(.matched):hover .card-front {
+            border-color: var(--glow-blue);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.5), inset 0 0 10px rgba(0, 243, 255, 0.3);
+        }
+
+        .card-back {
+            background-color: #fff;
+            transform: rotateY(180deg);
+            border: 2px solid var(--glow-blue);
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .mini-emoji {
+            position: absolute;
+            top: 5px;
+            right: 8px;
+            font-size: 18px;
+            opacity: 0.7;
+        }
+
+        .card-back img {
+            width: 100%;
+            height: 110px;
+            object-fit: contain;
+        }
+
+        .card-back span {
+            font-size: 12px;
+            font-weight: bold;
+            color: #000;
+            background: rgba(255,255,255,0.8);
+            padding: 2px 5px;
+            border-radius: 4px;
+            word-break: break-word;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: #0d0d1a;
+            padding: 30px;
+            border-radius: 20px;
+            border: 2px solid var(--glow-pink);
+            max-width: 600px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(255, 0, 222, 0.3);
+        }
+
+        .modal-content h2 {
+            color: var(--glow-blue);
+            text-shadow: 0 0 10px var(--glow-blue);
+        }
+
+        .modal-content p {
+            color: var(--glow-pink);
+            font-size: 1.2em;
+        }
+
+        .option-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin: 15px 0;
+            background: transparent;
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-family: sans-serif;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-btn:hover {
+            border-color: var(--glow-blue);
+            background: rgba(0, 243, 255, 0.1);
+            color: #fff;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.3);
+        }
+
+        #btn-restart {
+            padding: 15px 40px;
+            font-size: 22px;
+            font-family: 'Orbitron', sans-serif;
+            background: transparent;
+            color: var(--glow-pink);
+            border: 2px solid var(--glow-pink);
+            border-radius: 50px;
+            cursor: pointer;
+            display: none;
+            margin-top: 30px;
+            text-transform: uppercase;
+            box-shadow: 0 0 15px rgba(255, 0, 222, 0.2);
+            transition: all 0.3s;
+        }
+
+        #btn-restart:hover {
+            background: var(--glow-pink);
+            color: #fff;
+            box-shadow: 0 0 30px rgba(255, 0, 222, 0.6);
+        }
+
+        canvas#confetti {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 99;
+        }
+
+        @media (max-width: 900px) {
+            .game-container { grid-template-columns: repeat(4, 130px); }
+        }
+        @media (max-width: 600px) {
+            .game-container { grid-template-columns: repeat(3, 110px); gap: 10px;}
+            .card { width: 110px; height: 140px; }
+            h1 { font-size: 1.8em; }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <button id="music-control" title="Toggle Music">🔊</button>
+
+    <div class="bg-decor" id="bg-decor"></div>
+
+    <h1>Robot Memory Challenge</h1>
+    <div class="subtitle">6.4.2 Menghuraikan Perkakasan Yang Digunakan Bersama Perisian Pengaturcaraan
+        —— Cikgu Siow : Padankan Perkakasan & Pilih Fungsi Yang Betul!</div>
+
+    <div class="game-container" id="game-board"></div>
+
+    <button id="btn-restart" onclick="initGame()">Nak Main Lagi!</button>
+
+    <div class="modal" id="quiz-modal">
+        <div class="modal-content">
+            <h2 id="quiz-item-name"></h2>
+            <p>CRITICAL TASK: Pilih fungsi yang betul!</p>
+            <div id="options-container"></div>
+        </div>
+    </div>
+
+    <canvas id="confetti"></canvas>
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+    <script>
+        // --- 音效预加载 ---
+        const sfxFlip = new Audio('flip.mp3');
+        const sfxWrong = new Audio('wrong.mp3');
+        const sfxCorrect = new Audio('correct.mp3');
+        const sfxClick = new Audio('click.mp3');
+        const bgm = new Audio('bgm.mp3');
+        bgm.loop = true;
+        bgm.volume = 0.4;
+
+        // --- 新增：音乐控制逻辑 ---
+        const musicBtn = document.getElementById('music-control');
+        
+        musicBtn.onclick = (e) => {
+            e.stopPropagation(); // 防止触发body的点击事件
+            if (bgm.paused) {
+                bgm.play();
+                musicBtn.innerText = '🔊';
+            } else {
+                bgm.pause();
+                musicBtn.innerText = '🔇';
+            }
+        };
+
+        function startBGM() {
+            bgm.play().then(() => {
+                musicBtn.innerText = '🔊';
+            }).catch(() => {
+                console.log("BGM pending user interaction...");
+            });
+            window.removeEventListener('click', startBGM);
+        }
+        window.addEventListener('click', startBGM);
+
+        // --- 数据配置 ---
+        const hardwareData = [
+            { name: "Papan Mikropengawal", icon: "🧠", fungsi: "Mengawal peranti elektronik berdasarkan atur cara, menerima input, memproses dan mengeluarkan output (otak projek)", img: "papan_mikropengawal.png" },
+            { name: "Suis Tekan", icon: "🔘", fungsi: "Digunakan untuk memutuskan dan menyambungkan litar elektrik", img: "suis_tekan.png" },
+            { name: "Perintang Tetap", icon: "⚡", fungsi: "Berperanan untuk mengehadkan aliran arus elektrik dalam litar.", img: "perintang_tetap.png" },
+            { name: "LED", icon: "💡", fungsi: "Mengeluarkan isyarat dalam bentuk cahaya", img: "led.png" },
+            { name: "Buzzer", icon: "🔊", fungsi: "Memberikan maklum balas atau isyarat dalam bentuk bunyi.", img: "buzzer.png" },
+            { name: "Papan Reka", icon: "📏", fungsi: "Tapak untuk membuat sambungan litar tanpa perlu pematerian", img: "papan_reka.png" },
+            { name: "Motor Servo", icon: "⚙️", fungsi: "Menghasilkan gerakan bersudut sehingga 360° mengikut arahan", img: "motor_servo.png" },
+            { name: "Wayar & Klip Buaya", icon: "🐊", fungsi: "Jambatan untuk menyambungkan litar ke perkakasan lain", img: "wayar_klip.png" },
+            { name: "Kabel USB", icon: "🔌", fungsi: "Digunakan untuk memuat turun atur cara yang telah siap dibina dari komputer ke papan mikropengawal", img: "kabel_usb.png" }
+        ];
+
+        let flippedCards = [];
+        let matchedCount = 0;
+        let canFlip = true;
+        let currentMatchingItem = null;
+
+        const board = document.getElementById('game-board');
+        const modal = document.getElementById('quiz-modal');
+        const restartBtn = document.getElementById('btn-restart');
+
+        function createBgDecor() {
+            const decorContainer = document.getElementById('bg-decor');
+            const parts = ['⚙️', '🔧', '🛠️', '🤖', '🔋', '🔌', '📡'];
+            for (let i = 0; i < 15; i++) {
+                const span = document.createElement('span');
+                span.className = 'float-part';
+                span.innerText = parts[Math.floor(Math.random() * parts.length)];
+                span.style.left = Math.random() * 100 + 'vw';
+                span.style.top = Math.random() * 100 + 'vh';
+                span.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                span.style.animationDelay = (Math.random() * 5) + 's';
+                decorContainer.appendChild(span);
+            }
+        }
+
+        function initGame() {
+            board.innerHTML = '';
+            restartBtn.style.display = 'none';
+            matchedCount = 0;
+            flippedCards = [];
+            canFlip = true;
+
+            const gameItems = [...hardwareData, ...hardwareData];
+            gameItems.sort(() => Math.random() - 0.5);
+
+            gameItems.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.style.setProperty('--card-index', index);
+                card.dataset.name = item.name;
+                
+                card.innerHTML = `
+                    <div class="card-face card-front">?</div>
+                    <div class="card-face card-back">
+                        <div class="mini-emoji">${item.icon}</div>
+                        <img src="${item.img}" alt="${item.name}" onerror="this.style.display='none'; this.nextElementSibling.style.fontSize='14px'">
+                        <span>${item.name}</span>
+                    </div>
+                `;
+                
+                card.onclick = () => {
+                    if (canFlip && !card.classList.contains('flipped') && !card.classList.contains('matched')) {
+                        sfxFlip.currentTime = 0;
+                        sfxFlip.play();
+                    }
+                    flipCard(card, item);
+                };
+                card.addEventListener('mousemove', handleTilt);
+                card.addEventListener('mouseleave', resetTilt);
+                
+                board.appendChild(card);
+            });
+        }
+
+        function handleTilt(e) {
+            if (this.classList.contains('flipped') || this.classList.contains('matched')) return;
+            const cardRect = this.getBoundingClientRect();
+            const mouseX = e.clientX - (cardRect.left + cardRect.width / 2);
+            const mouseY = e.clientY - (cardRect.top + cardRect.height / 2);
+            const rotateX = (-mouseY / (cardRect.height / 2)) * 15;
+            const rotateY = (mouseX / (cardRect.width / 2)) * 15;
+            this.style.transform = `translateY(-5px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+            this.style.animation = 'none';
+        }
+
+        function resetTilt() {
+            if (this.classList.contains('flipped') || this.classList.contains('matched')) return;
+            this.style.transform = `translateY(0) rotateX(0) rotateY(0)`;
+            this.style.animation = 'cardFloat 3s ease-in-out infinite';
+        }
+
+        function flipCard(card, item) {
+            if (!canFlip || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+            card.classList.add('flipped');
+            flippedCards.push({card, item});
+            if (flippedCards.length === 2) {
+                canFlip = false;
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [choice1, choice2] = flippedCards;
+            if (choice1.item.name === choice2.item.name) {
+                currentMatchingItem = choice1.item;
+                setTimeout(() => showQuiz(choice1.item), 600);
+            } else {
+                setTimeout(() => {
+                    choice1.card.classList.remove('flipped');
+                    choice2.card.classList.remove('flipped');
+                    flippedCards = [];
+                    canFlip = true;
+                }, 1200);
+            }
+        }
+
+        function showQuiz(item) {
+            document.getElementById('quiz-item-name').innerText = item.name;
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+            let distractors = hardwareData
+                .filter(d => d.name !== item.name)
+                .sort(() => Math.random() - 0.5)
+                .slice(0, 2);
+            let choices = [item, ...distractors].sort(() => Math.random() - 0.5);
+            choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = choice.fungsi;
+                btn.onclick = () => {
+                    sfxClick.currentTime = 0;
+                    sfxClick.play();
+                    handleAnswer(choice.name === item.name);
+                };
+                optionsContainer.appendChild(btn);
+            });
+            modal.style.display = 'flex';
+        }
+
+        function handleAnswer(isCorrect) {
+            if (isCorrect) {
+                sfxCorrect.currentTime = 0;
+                sfxCorrect.play();
+                confetti({ 
+                    particleCount: 200, 
+                    spread: 80, 
+                    origin: { y: 0.6 },
+                    colors: ['#00f3ff', '#ff00de', '#ffffff'] 
+                });
+                modal.style.display = 'none';
+                flippedCards.forEach(c => c.card.classList.add('matched'));
+                matchedCount += 2;
+                flippedCards = [];
+                canFlip = true;
+                if (matchedCount === hardwareData.length * 2) {
+                    setTimeout(() => {
+                        restartBtn.style.display = 'inline-block';
+                        confetti({ particleCount: 400, spread: 150 });
+                    }, 1000);
+                }
+            } else {
+                sfxWrong.currentTime = 0;
+                sfxWrong.play();
+                modal.style.display = 'none';
+                setTimeout(() => {
+                    flippedCards.forEach(c => {
+                        c.card.classList.remove('flipped');
+                    });
+                    flippedCards = [];
+                    canFlip = true;
+                }, 500); 
+            }
+        }
+
+        restartBtn.addEventListener('click', () => {
+            sfxClick.currentTime = 0;
+            sfxClick.play();
+        });
+
+        createBgDecor();
+        initGame();
+    </script>
+</body>
+</html>
